@@ -5,6 +5,7 @@ import startHandler from "../api/oauth/start";
 import {
   decryptSession,
   encryptSession,
+  getOAuthConfigStatus,
   GITHUB_SCOPE,
   OAUTH_STATE_COOKIE,
   SESSION_COOKIE,
@@ -63,6 +64,16 @@ afterEach(() => {
 });
 
 describe("Vercel GitHub OAuth", () => {
+  it("reports configuration validity without exposing secret values", () => {
+    setupOAuthEnvironment();
+    expect(getOAuthConfigStatus()).toEqual({
+      appUrl: true,
+      githubClientId: true,
+      githubClientSecret: true,
+      githubSessionSecret: true,
+    });
+  });
+
   it("encrypts session identity, expires it, and rejects tampering", () => {
     const now = 1_800_000_000_000;
     const token = encryptSession(profile, SESSION_SECRET, now);
