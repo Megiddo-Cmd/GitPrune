@@ -6,8 +6,8 @@ import {
   getQueryParameter,
   redirectHome,
   setApiSecurityHeaders,
-} from "../../serverless/githubOAuth";
-import type { ApiRequest, ApiResponse } from "../../serverless/http";
+} from "../../serverless/githubOAuth.js";
+import type { ApiRequest, ApiResponse } from "../../serverless/http.js";
 
 export default function handler(req: ApiRequest, res: ApiResponse): void {
   setApiSecurityHeaders(res);

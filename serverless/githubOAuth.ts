@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { parse as parseCookie } from "cookie";
-import type { ApiRequest, ApiResponse } from "./http";
+import type { ApiRequest, ApiResponse } from "./http.js";
 
 export const SESSION_COOKIE = "__Host-gitprune_session";
 export const OAUTH_STATE_COOKIE = "__Host-gitprune_oauth_state";

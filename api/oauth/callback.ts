@@ -8,9 +8,9 @@ import {
   OAUTH_STATE_COOKIE,
   redirectHome,
   setApiSecurityHeaders,
-} from "../../serverless/githubOAuth";
-import type { GitHubProfile } from "../../serverless/githubOAuth";
-import type { ApiRequest, ApiResponse } from "../../serverless/http";
+} from "../../serverless/githubOAuth.js";
+import type { GitHubProfile } from "../../serverless/githubOAuth.js";
+import type { ApiRequest, ApiResponse } from "../../serverless/http.js";
 
 type GitHubTokenResponse = { access_token?: unknown; error?: unknown };
 type GitHubUserResponse = {

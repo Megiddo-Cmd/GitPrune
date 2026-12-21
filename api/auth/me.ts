@@ -1,5 +1,5 @@
-import { readSession, setApiSecurityHeaders } from "../../serverless/githubOAuth";
-import type { ApiRequest, ApiResponse } from "../../serverless/http";
+import { readSession, setApiSecurityHeaders } from "../../serverless/githubOAuth.js";
+import type { ApiRequest, ApiResponse } from "../../serverless/http.js";
 
 export default function handler(req: ApiRequest, res: ApiResponse): void {
   setApiSecurityHeaders(res);
