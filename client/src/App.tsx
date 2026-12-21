@@ -8,6 +8,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
+import LandingPage from "./pages/LandingPage";
 
 // NOTE: About pages
 // - When the app has many pages, lazy-load them instead of importing each one above:
@@ -19,7 +20,8 @@ function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
+      <Route path={"/"} component={LandingPage} />
+      <Route path={"/dashboard"} component={Home} />
       <Route path={"/404"} component={NotFound} />
       {/* Final fallback route */}
       <Route component={NotFound} />

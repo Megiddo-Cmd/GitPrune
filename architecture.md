@@ -8,5 +8,7 @@
 ## 기술 아키텍처
 초기화된 React 19 + TypeScript + Vite + Tailwind CSS v4 + Lucide React + Express/tRPC/Drizzle 구조를 유지한다. 프론트엔드 UI는 재사용 가능한 화면 구성과 타입이 지정된 repository 도메인 모델을 사용한다. 현재 데모 데이터 및 설정은 브라우저 로컬 저장소에 저장하며, 데모 액션은 외부 요청을 보내지 않는 로컬 시뮬레이션으로 격리한다. Express 서버는 `/api/health`를 제공하고 향후 GitHub OAuth 및 REST API를 서버 측에서 확장할 수 있는 기반으로 사용한다. 사용자 토큰은 프런트엔드에 저장하지 않는다.
 
+공개 루트(`/`)는 로그인 전 제품 소개 랜딩으로, 기존 mock 저장소 대시보드는 `/dashboard` 데모 경로로 분리한다. 랜딩의 GitHub 로그인은 서버 health endpoint를 확인한 뒤 기존 OAuth 시작 경로를 사용하고, 정적 배포에 인증 API가 없으면 안내 다이얼로그를 표시한다.
+
 ## 주요 모듈
 `client/src/pages/Home.tsx` 대시보드 조립, `client/src/lib/repositories.ts` mock dataset과 추천 도메인 로직, `client/src/components/` 공용 화면 조각, `client/src/index.css` 디자인 토큰, Express `server/_core/index.ts` 서버 진입점. `/manus-routes.json`은 공개 페이지 경로를 등록한다.

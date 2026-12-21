@@ -1,1 +1,1 @@
-{"routes":[{"path":"/","title":"GitPrune — 깃치기"}]}
+{"routes":[{"path":"/","title":"GitPrune — 깃치기"},{"path":"/dashboard","title":"GitPrune 데모 대시보드"}]}
