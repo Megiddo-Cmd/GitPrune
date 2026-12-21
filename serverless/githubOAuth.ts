@@ -30,6 +30,13 @@ export type OAuthConfig = {
   callbackUrl: string;
 };
 
+export type OAuthConfigStatus = {
+  appUrl: boolean;
+  githubClientId: boolean;
+  githubClientSecret: boolean;
+  githubSessionSecret: boolean;
+};
+
 export function getAppUrl(): URL | null {
   const raw = process.env.APP_URL?.trim();
   if (!raw) return null;
@@ -43,6 +50,16 @@ export function getAppUrl(): URL | null {
   } catch {
     return null;
   }
+}
+
+export function getOAuthConfigStatus(): OAuthConfigStatus {
+  const sessionSecret = process.env.GITHUB_SESSION_SECRET?.trim() ?? "";
+  return {
+    appUrl: getAppUrl() !== null,
+    githubClientId: Boolean(process.env.GITHUB_CLIENT_ID?.trim()),
+    githubClientSecret: Boolean(process.env.GITHUB_CLIENT_SECRET?.trim()),
+    githubSessionSecret: sessionSecret.length >= 32,
+  };
 }
 
 export function getOAuthConfig(): OAuthConfig | null {
