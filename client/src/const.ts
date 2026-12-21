@@ -29,10 +29,10 @@ export const loginError = () => {
 };
 
 const LOGIN_ERROR_MESSAGES: Record<string, string> = {
-  access_denied: "Sign-in was cancelled.",
-  provider_disabled: "This sign-in method is not available on this site.",
-  server_error: "Sign-in failed. Please try again.",
-  open_in_new_tab: "This sign-in can't open inside this preview. Open the preview in a new tab and sign in there.",
+  access_denied: "GitHub 로그인이 취소됐습니다.",
+  provider_disabled: "GitHub OAuth 환경변수 설정이 아직 완료되지 않았습니다.",
+  server_error: "GitHub 로그인에 실패했습니다. 설정과 callback URL을 확인한 뒤 다시 시도해 주세요.",
+  open_in_new_tab: "미리보기 안에서는 로그인할 수 없습니다. 사이트를 새 탭에서 열고 다시 시도해 주세요.",
 };
 
 // What to tell the visitor about that reason, or null when no sign-in failed.

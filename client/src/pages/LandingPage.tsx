@@ -9,15 +9,26 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import "./LandingPage.css";
 
 type Notice = { title: string; body: string } | null;
+type GitHubUser = { id: number; login: string; name: string | null; avatarUrl: string | null };
 
 export default function LandingPage() {
   const { isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
+  const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
   useEffect(() => {
-    if (isAuthenticated) navigate("/dashboard");
-  }, [isAuthenticated, navigate]);
+    let active = true;
+    fetch("/api/auth/me", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async response => response.ok ? await response.json() as { user?: GitHubUser | null } : null)
+      .then(result => { if (active) setGithubUser(result?.user ?? null); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated || githubUser) navigate("/dashboard");
+  }, [isAuthenticated, githubUser, navigate]);
 
   const beginGitHubLogin = async () => {
     if (window.self !== window.top) {
@@ -33,20 +44,27 @@ export default function LandingPage() {
         headers: { Accept: "application/json" },
         cache: "no-store",
       });
-      const health = await response.json().catch(() => null) as { status?: string } | null;
+      const health = await response.json().catch(() => null) as { status?: string; githubOAuthConfigured?: boolean } | null;
       if (!response.ok || health?.status !== "ok") throw new Error("OAuth API is unavailable");
+      if (health.githubOAuthConfigured === false) {
+        setNotice({
+          title: "Vercel OAuth 설정이 필요합니다",
+          body: "Vercel 프로젝트 Settings → Environment Variables에 APP_URL, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_SESSION_SECRET을 설정해 주세요. GitHub OAuth 앱의 callback URL은 https://gitprune.vercel.app/api/oauth/callback 입니다.",
+        });
+        return;
+      }
       startLogin("github");
     } catch {
       setNotice({
-        title: "GitHub 로그인을 연결하는 중입니다",
-        body: "현재 공개 배포에는 정적 화면만 있고 OAuth 서버 API가 아직 연결되지 않았습니다. OAuth 앱을 먼저 만들기보다, 서버 로그인을 배포한 뒤 안내되는 콜백 주소를 등록해 주세요. 데모 화면은 지금 바로 둘러볼 수 있습니다.",
+        title: "GitHub 로그인 API를 사용할 수 없습니다",
+        body: "Vercel Functions가 포함된 최신 배포가 완료됐는지 확인해 주세요. GitHub OAuth 연결 전에는 설정 안내를 확인하고 데모 화면을 둘러볼 수 있습니다.",
       });
     }
   };
 
   const openSetupNotice = () => setNotice({
     title: "GitHub OAuth 연결 안내",
-    body: "현재 Vercel 사이트에는 OAuth 콜백을 처리할 서버 API가 아직 없습니다. GitHub OAuth 앱의 Client ID와 Secret만 등록해도 로그인이 되지는 않으므로, 서버 API를 준비하고 표시되는 콜백 URL을 GitHub와 Vercel에 설정해야 합니다. Secret은 코드나 채팅에 올리지 마세요.",
+    body: "GitHub Settings → Developer settings → OAuth Apps에서 앱을 만든 뒤 Homepage URL은 https://gitprune.vercel.app, Authorization callback URL은 https://gitprune.vercel.app/api/oauth/callback으로 설정하세요. Vercel 프로젝트 Settings → Environment Variables에는 APP_URL=https://gitprune.vercel.app, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, GITHUB_SESSION_SECRET을 Production 범위로 추가하고 재배포하세요. 세션 키는 openssl rand -base64 32로 생성하고 Secret 값은 채팅·코드·저장소에 올리지 마세요. 현재 로그인은 GitHub 프로필 확인(read:user)만 허용하며 저장소 데이터는 데모입니다.",
   });
 
   return (

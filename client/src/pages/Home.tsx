@@ -7,10 +7,12 @@ import {
   Sparkles, Star, Sun, Trash2, X, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { startLogin } from "@/const";
 import { cleanupReason, demoRepositories, inactivityDays, isCleanupCandidate, type Repository } from "@/lib/repositories";
 
 type Action = "archive" | "delete" | "unarchive";
 type View = "all" | "recommended" | "protected" | "archived";
+type GitHubUser = { id: number; login: string; name: string | null; avatarUrl: string | null };
 const fmtDate = (iso: string | null) => iso ? new Intl.DateTimeFormat("ko-KR", { month: "short", day: "numeric", year: "numeric" }).format(new Date(iso)) : "—";
 const relative = (date: string | null) => {
   if (!date) return "한 번도 push하지 않음";
@@ -50,7 +52,43 @@ export default function Home() {
   const [settings, setSettings] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem("gitprune-theme") === "dark");
   const [tab, setTab] = useState("overview");
-  const [connected] = useState(false);
+  const [githubUser, setGithubUser] = useState<GitHubUser | null>(null);
+  const connected = Boolean(githubUser);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { headers: { Accept: "application/json" }, cache: "no-store" })
+      .then(async response => response.ok ? await response.json() as { user?: GitHubUser | null } : null)
+      .then(result => { if (active) setGithubUser(result?.user ?? null); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const connectGitHub = async () => {
+    try {
+      const response = await fetch("/api/health", { headers: { Accept: "application/json" }, cache: "no-store" });
+      const health = await response.json().catch(() => null) as { status?: string; githubOAuthConfigured?: boolean } | null;
+      if (!response.ok || health?.status !== "ok") throw new Error("OAuth API unavailable");
+      if (health.githubOAuthConfigured === false) {
+        toast.error("Vercel OAuth 환경변수 설정이 필요해요.", { description: "설정 → OAuth 연결 안내에서 callback URL과 변수명을 확인하세요." });
+        return;
+      }
+      startLogin("github");
+    } catch {
+      toast.error("GitHub 로그인 API에 연결할 수 없어요.", { description: "최신 Vercel 배포가 완료됐는지 확인해 주세요." });
+    }
+  };
+
+  const disconnectGitHub = async () => {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST", headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Logout failed");
+      setGithubUser(null);
+      toast.success("GitHub 로그아웃 완료");
+    } catch {
+      toast.error("로그아웃을 완료하지 못했어요. 다시 시도해 주세요.");
+    }
+  };
 
   const eligible = selected.map(id => repos.find(r => r.id === id)!).filter(Boolean);
   const actionable = eligible.filter(r => !r.protected && (action !== "archive" || !r.archived) && (action !== "unarchive" || r.archived));
@@ -137,14 +175,14 @@ export default function Home() {
         <button className={`nav-item ${view === "archived" ? "active" : ""}`} onClick={() => changeView("archived")}><Archive size={17}/>아카이브됨 <span className="nav-count">{archivedCount}</span></button>
       </nav>
       <div className="sidebar-bottom"><div className="nav-caption">PREFERENCES</div><button className="nav-item" onClick={() => setSettings(true)}><Settings2 size={17}/>설정</button><button className="nav-item" onClick={() => toast("도움말은 준비 중이에요.")}><CircleHelp size={17}/>도움말</button>
-        <div className="sidebar-profile"><div className="profile-avatar">J</div><div className="workspace-copy"><b>임준호</b><small>무료 플랜 · 데모</small></div><MoreHorizontal size={17} className="muted"/></div>
+        <div className="sidebar-profile"><div className="profile-avatar">{githubUser?.login.slice(0, 1).toUpperCase() ?? "J"}</div><div className="workspace-copy"><b>{githubUser?.name ?? (githubUser ? `@${githubUser.login}` : "임준호")}</b><small>{githubUser ? "GitHub 프로필 확인됨 · 데모" : "무료 플랜 · 데모"}</small></div><MoreHorizontal size={17} className="muted"/></div>
       </div>
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumbs"><span>워크스페이스</span><span className="crumb-slash">/</span><strong>{view === "all" ? "저장소" : view === "recommended" ? "정리 추천" : view === "protected" ? "보호 목록" : "아카이브됨"}</strong></div><div className="top-actions"><div className="demo-pill"><span className="demo-dot"/>데모 모드</div><button className="icon-btn" aria-label="알림" onClick={() => toast("새로운 알림이 없어요.")}><Bell size={17}/></button><button className="icon-btn" aria-label="테마 전환" onClick={toggleTheme}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button><button className="avatar-button" onClick={() => setSettings(true)}>J</button></div></header>
+      <header className="topbar"><div className="breadcrumbs"><span>워크스페이스</span><span className="crumb-slash">/</span><strong>{view === "all" ? "저장소" : view === "recommended" ? "정리 추천" : view === "protected" ? "보호 목록" : "아카이브됨"}</strong></div><div className="top-actions"><div className="demo-pill"><span className="demo-dot"/>데모 모드</div><button className="icon-btn" aria-label="알림" onClick={() => toast("새로운 알림이 없어요.")}><Bell size={17}/></button><button className="icon-btn" aria-label="테마 전환" onClick={toggleTheme}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button><button className="avatar-button" onClick={() => setSettings(true)}>{githubUser?.login.slice(0, 1).toUpperCase() ?? "J"}</button></div></header>
       <div className="content-wrap">
-        <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/> MONDAY, DECEMBER 21</div><h1>저장소를 가볍게 정리해요<span className="heading-period">.</span></h1><p className="subtitle">오래된 프로젝트를 살펴보고, 다음에 집중할 공간을 만들어 보세요.</p></div><button className="outline-button connect-button" onClick={() => toast.error("GitHub 연결을 사용하려면 서버 OAuth 앱 설정이 필요해요.", { description: "데모 모드에서는 실제 저장소에 접근하거나 변경하지 않습니다." })}><Github size={16}/>{connected ? "GitHub 연결됨" : "GitHub 연결"}<ArrowRight size={15}/></button></div>
+        <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-dot"/> MONDAY, DECEMBER 21</div><h1>저장소를 가볍게 정리해요<span className="heading-period">.</span></h1><p className="subtitle">오래된 프로젝트를 살펴보고, 다음에 집중할 공간을 만들어 보세요.</p></div><button className="outline-button connect-button" onClick={() => githubUser ? toast("GitHub 프로필 로그인 완료", { description: "저장소 목록과 작업은 아직 샘플 데이터로 표시됩니다." }) : void connectGitHub()}><Github size={16}/>{connected ? `@${githubUser?.login} 연결됨` : "GitHub 로그인"}<ArrowRight size={15}/></button></div>
         <section className="stats-grid">
           <StatCard icon={<HardDrive size={16}/>} label="전체 저장소" value={repos.length} detail="계정에 있는 저장소" tone="neutral"/>
           <StatCard icon={<Zap size={16}/>} label="활성 저장소" value={activeCount} detail={`최근 ${threshold}일 이내 활동`} tone="green"/>
@@ -178,7 +216,7 @@ export default function Home() {
       </>}
     </div></div>}
 
-    {settings && <div className="modal-scrim" onClick={e => e.target === e.currentTarget && setSettings(false)}><div className="settings-modal" role="dialog" aria-modal="true"><div className="settings-head"><div><div className="eyebrow">PREFERENCES</div><h3>설정</h3></div><button className="icon-btn" onClick={() => setSettings(false)}><X size={18}/></button></div><div className="settings-group"><h4>일반</h4><div className="setting-row"><div><b>테마</b><small>대시보드의 표시 테마를 선택하세요.</small></div><button className="theme-toggle" onClick={toggleTheme}>{dark ? <Moon size={15}/> : <Sun size={15}/>} {dark ? "다크" : "라이트"}</button></div><div className="setting-row"><div><b>언어</b><small>앱 인터페이스 언어</small></div><select className="filter-select"><option>한국어</option><option>English</option></select></div><div className="setting-row"><div><b>비활성 기준</b><small>이 기간 동안 push가 없으면 후보로 추천해요.</small></div><select className="filter-select" value={threshold} onChange={e => setThreshold(Number(e.target.value))}><option value={30}>30일</option><option value={90}>90일</option><option value={180}>180일</option><option value={365}>365일</option></select></div></div><div className="settings-group"><h4>GitHub 연결</h4><div className="github-connect-card"><div className="github-card-icon"><Github size={18}/></div><div><b>GitHub 계정</b><small>{connected ? "연결됨" : "연결되지 않음 · 현재 데모 모드"}</small></div><button className="outline-button small" onClick={() => toast.error("OAuth 앱 설정 후 사용할 수 있어요.")}>{connected ? "연결 관리" : "연결하기"}</button></div><p className="permission-note"><LockKeyhole size={13}/>실제 저장소 관리에는 GitHub 저장소 권한이 필요해요. 승인 전에 권한 범위를 반드시 검토하세요.</p></div><div className="settings-group"><h4>보호 저장소 <span>{repos.filter(r => r.protected).length}</span></h4><div className="protected-list">{repos.filter(r => r.protected).map(r => <div key={r.id}><span className="protected-mini"><ShieldCheck size={14}/></span><b>{r.name}</b><button onClick={() => toggleProtection(r.id)}>보호 해제</button></div>)}</div><div className="pattern-input"><label>이름 패턴 보호</label><input placeholder="예: prod-*, personal-*" onKeyDown={e => { if (e.key === "Enter" && e.currentTarget.value) { toast.success(`패턴 “${e.currentTarget.value}”은(는) 이 데모에서 저장되지 않습니다.`); e.currentTarget.value = ""; } }}/><small>데모 패턴은 저장되지 않으며 샘플 저장소만 보호할 수 있어요.</small></div></div><div className="settings-footer"><span>GitPrune · 데모 환경</span><button className="primary-action" onClick={() => setSettings(false)}>완료</button></div></div></div>}
+    {settings && <div className="modal-scrim" onClick={e => e.target === e.currentTarget && setSettings(false)}><div className="settings-modal" role="dialog" aria-modal="true"><div className="settings-head"><div><div className="eyebrow">PREFERENCES</div><h3>설정</h3></div><button className="icon-btn" onClick={() => setSettings(false)}><X size={18}/></button></div><div className="settings-group"><h4>일반</h4><div className="setting-row"><div><b>테마</b><small>대시보드의 표시 테마를 선택하세요.</small></div><button className="theme-toggle" onClick={toggleTheme}>{dark ? <Moon size={15}/> : <Sun size={15}/>} {dark ? "다크" : "라이트"}</button></div><div className="setting-row"><div><b>언어</b><small>앱 인터페이스 언어</small></div><select className="filter-select"><option>한국어</option><option>English</option></select></div><div className="setting-row"><div><b>비활성 기준</b><small>이 기간 동안 push가 없으면 후보로 추천해요.</small></div><select className="filter-select" value={threshold} onChange={e => setThreshold(Number(e.target.value))}><option value={30}>30일</option><option value={90}>90일</option><option value={180}>180일</option><option value={365}>365일</option></select></div></div><div className="settings-group"><h4>GitHub 연결</h4><div className="github-connect-card"><div className="github-card-icon"><Github size={18}/></div><div><b>GitHub 계정</b><small>{connected ? `@${githubUser?.login} 프로필 확인됨 · 저장소는 샘플` : "연결되지 않음 · 현재 데모 모드"}</small></div><button className="outline-button small" onClick={() => connected ? void disconnectGitHub() : void connectGitHub()}>{connected ? "로그아웃" : "연결하기"}</button></div><p className="permission-note"><LockKeyhole size={13}/>현재 OAuth는 프로필 확인(read:user)만 허용하며 저장소 권한은 요청하지 않아요. 실제 저장소 연결·작업은 아직 활성화되지 않았습니다.</p></div><div className="settings-group"><h4>보호 저장소 <span>{repos.filter(r => r.protected).length}</span></h4><div className="protected-list">{repos.filter(r => r.protected).map(r => <div key={r.id}><span className="protected-mini"><ShieldCheck size={14}/></span><b>{r.name}</b><button onClick={() => toggleProtection(r.id)}>보호 해제</button></div>)}</div><div className="pattern-input"><label>이름 패턴 보호</label><input placeholder="예: prod-*, personal-*" onKeyDown={e => { if (e.key === "Enter" && e.currentTarget.value) { toast.success(`패턴 “${e.currentTarget.value}”은(는) 이 데모에서 저장되지 않습니다.`); e.currentTarget.value = ""; } }}/><small>데모 패턴은 저장되지 않으며 샘플 저장소만 보호할 수 있어요.</small></div></div><div className="settings-footer"><span>GitPrune · 데모 환경</span><button className="primary-action" onClick={() => setSettings(false)}>완료</button></div></div></div>}
   </div>;
 }
 

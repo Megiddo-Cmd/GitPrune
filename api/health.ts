@@ -1,0 +1,12 @@
+import { isOAuthConfigured, setApiSecurityHeaders } from "../serverless/githubOAuth";
+import type { ApiRequest, ApiResponse } from "../serverless/http";
+
+export default function handler(req: ApiRequest, res: ApiResponse): void {
+  setApiSecurityHeaders(res);
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    res.status(405).json({ error: "method_not_allowed" });
+    return;
+  }
+  res.status(200).json({ status: "ok", githubOAuthConfigured: isOAuthConfigured() });
+}
